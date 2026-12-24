@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run template verification checks
+        run: bash scripts/check.sh
+
+      - name: Smoke-test init.sh in isolated copy
+        run: |
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "$TMP_DIR"' EXIT
+          cp -a . "$TMP_DIR/site"
+          cd "$TMP_DIR/site"
+          bash scripts/init.sh --dry-run \
+            --project-id demo-spark-site \
+            --domain https://demo-site.example \
+            --admin-email owner@demo-site.example \
+            --api-key DEMO_PUBLIC_KEY
+          bash scripts/init.sh \
+            --project-id demo-spark-site \
+            --domain https://demo-site.example \
+            --admin-email owner@demo-site.example \
+            --api-key DEMO_PUBLIC_KEY
+          test -f .firebaserc
+          test -f public/js/firebase-config.js
+          grep -q 'content="./js/firebase-config.js"' public/index.html
+          grep -q 'content="./js/firebase-config.js"' public/admin.html
+          bash scripts/check.sh --adopter
+
+      # Optional: once mt12edmo-lab/antigravity-repo-audit is published with a
+      # composite action, add a dedicated job running it with --strict here.

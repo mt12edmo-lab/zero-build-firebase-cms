@@ -19,14 +19,19 @@ Walk the adopter through configuring their own live deployment while keeping cos
    - Enable **Authentication -> Sign-in method -> Google** and confirm authorized domains include `localhost`, `<project-id>.web.app`, `<project-id>.firebaseapp.com`, and any custom domain.
    - Create a **Cloud Firestore** database in production mode.
    - Register a Web App and copy its SDK config object.
-3. **Generate gitignored local config files:**
-   - Copy `.firebaserc.example` to `.firebaserc` and replace `your-firebase-project-id`.
-   - Copy `public/js/firebase-config.example.js` to `public/js/firebase-config.js` and fill in `FIREBASE_CONFIG`.
-   - Update `<meta name="cms-firebase-config" content="./js/firebase-config.js">` in both `public/index.html` and `public/admin.html`.
-4. **Update security rules and crawler files:**
-   - Replace `admin@example.com` in `firestore.rules` with the adopter's verified Google email.
-   - Update canonical URL, Open Graph tags, JSON-LD, `public/robots.txt`, and `public/sitemap.xml` with the adopter's HTTPS domain.
+3. **Run the bootstrap script (recommended):**
+   ```bash
+   bash scripts/init.sh --dry-run \
+     --project-id <project-id> \
+     --domain https://<your-domain> \
+     --admin-email <admin@your-domain>
+   bash scripts/init.sh
+   ```
+   This generates gitignored `.firebaserc` and `public/js/firebase-config.js`, switches `<meta name="cms-firebase-config">` to `./js/firebase-config.js` in both HTML files, updates `'admin@example.com'` in `firestore.rules`, and updates domain/date values in `public/index.html`, `public/robots.txt`, and `public/sitemap.xml`.
+4. **Manual fallback & hygiene check:**
+   - If not using `scripts/init.sh`, copy `.firebaserc.example` to `.firebaserc`, copy `public/js/firebase-config.example.js` to `public/js/firebase-config.js`, update `<meta name="cms-firebase-config">`, `firestore.rules`, canonical URL/OG/JSON-LD, `public/robots.txt`, and `public/sitemap.xml`.
    - Never commit `.firebaserc` or `public/js/firebase-config.js`.
+   - Run `bash scripts/check.sh --adopter` to verify config, CSP, syntax, and rules.
 5. **Seed initial content and configure contact relay:**
    - Replace default copy in `public/js/default-content.js` and `examples/sample-content.json` (or sign in at `/admin` and publish the initial `site/content` document).
    - Add the Web3Forms access key inside **Admin -> Contact & Tools** (optional; leaving blank keeps local demo fallback).

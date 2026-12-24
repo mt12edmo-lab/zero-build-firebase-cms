@@ -14,14 +14,8 @@ Verify invariants, cache-busting, and security configuration before deploying.
 ## Steps
 
 1. **Run automated checks:**
-   - If `scripts/check.sh` exists, run `bash scripts/check.sh`.
-   - Otherwise validate manually:
-     ```bash
-     for j in firebase.json firestore.indexes.json .firebaserc.example examples/sample-content.json; do
-       python3 -m json.tool "$j" > /dev/null
-     done
-     for f in public/js/*.js; do node --check "$f"; done
-     ```
+   - Template repository: `bash scripts/check.sh`
+   - Adopter checkout (after `scripts/init.sh`): `bash scripts/check.sh --adopter`
 2. **Verify security invariants:**
    - Confirm `firebase.json` lists `/admin{,.html}` **after** `**/*.@(html|css|js)`.
    - Confirm zero `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `eval(`, `new Function`, or `updatedBy` references appear in `public/` or `firestore.rules`.

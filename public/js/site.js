@@ -4,7 +4,7 @@
  */
 
 import { initBookingForm } from './booking-form.js';
-import { getDefaultContent } from './default-content.js';
+import { DEFAULT_CONTENT, getDefaultContent } from './default-content.js';
 import { createIcon } from './icons.js';
 import {
   SAFE_EMAIL_RE,
@@ -222,7 +222,7 @@ function renderContact(content) {
       emailLink.textContent = email;
       emailLink.setAttribute('href', `mailto:${email}`);
     } else {
-      emailLink.textContent = email || 'hello@harborline-demo.example';
+      emailLink.textContent = email || DEFAULT_CONTENT.contact.email;
       emailLink.setAttribute('href', '#contact');
     }
   }
