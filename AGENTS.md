@@ -4,15 +4,16 @@ Zero-build static site and single-document Cloud Firestore CMS template (Firebas
 
 ## Repository Map
 
-- `public/index.html`, `public/admin.html`, `public/admin.css` — public site and tabbed CMS editor shell
+- `public/index.html`, `public/admin.html`, `public/404.html`, `public/admin.css` — site, CMS editor, and 404 page
 - `public/css/` — `tokens.css` (light/warm themes), `layout.css`, `sections.css`
 - `public/js/` — `shared.js`, `icons.js`, `firebase-config.example.js`, `default-content.js`, `booking-form.js`, `site.js`, `admin-media.js`, `admin-editors.js`, `admin.js`
-- `public/assets/` — lightweight neutral SVG placeholders (< 150 KB each)
+- `public/assets/`, `docs/images/` — neutral SVGs and compressed WebP screenshots (< 150 KB each)
 - `public/robots.txt`, `public/sitemap.xml` — crawler rules and placeholder sitemap
-- `firebase.json`, `firestore.rules`, `firestore.indexes.json`, `.firebaserc.example` — Hosting CSP/headers and Firestore security rules
+- `firebase.json`, `firestore.rules`, `firestore.indexes.json`, `.firebaserc.example` — Hosting CSP/headers and Firestore rules
 - `examples/sample-content.json` — sanitized `site/content` mirror of `public/js/default-content.js`
-- `scripts/` — `check.sh` (zero-dep verification gate) and `init.sh` (adopter bootstrap)
-- `.github/workflows/ci.yml` — CI running `check.sh` and an isolated `init.sh` smoke test
+- `scripts/` — `check.sh` (verification gate) and `init.sh` (adopter bootstrap)
+- `.github/workflows/` — `ci.yml` (`check.sh` + `init.sh` smoke test) and `pages.yml` (demo deploy)
+- `README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md` — docs and OSS governance
 - `.agents/rules/` — scoped invariant rules (`always_on` + `glob`)
 - `.agents/skills/` — multi-step workflows (`setup-site`, `deploy-verify`, `add-section`)
 

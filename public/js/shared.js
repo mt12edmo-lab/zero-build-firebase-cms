@@ -7,9 +7,9 @@ export const BLOCKED_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototyp
 
 // Strictly disallow SVG data URLs to prevent script-bearing uploads.
 export const SAFE_DATA_IMAGE_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
-export const SAFE_RELATIVE_ASSET_RE = /^assets\/[a-zA-Z0-9._-]+\.(svg|webp|jpg|jpeg|png)$/;
+export const SAFE_RELATIVE_ASSET_RE = /^assets\/[a-zA-Z0-9][a-zA-Z0-9._-]*\.(svg|webp|jpg|jpeg|png)$/;
 export const SAFE_ANCHOR_RE = /^#[a-zA-Z0-9_-]+$/;
-export const SAFE_EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+export const SAFE_EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
 export const MAX_DATA_IMAGE_LENGTH = 220000;
 export const DEMO_STORAGE_KEY = 'harborline_cms_demo_draft_v1';
 export const VALID_THEMES = new Set(['light', 'warm']);
