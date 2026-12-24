@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Minimalist architectural studio workspace illustration">
+  <defs>
+    <linearGradient id="skyWash" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e8eff3"/>
+      <stop offset="100%" stop-color="#dce4e9"/>
+    </linearGradient>
+    <linearGradient id="sunShaft" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#fdfbf7" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#efe6d8" stop-opacity="0.25"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#skyWash)"/>
+  <!-- Architectural arch window -->
+  <path d="M90 520V220C90 120 175 56 270 56s180 64 180 164v300H90z" fill="#f5f1ea"/>
+  <path d="M116 520V226C116 144 185 84 270 84s154 60 154 142v294H116z" fill="#dde7ed"/>
+  <line x1="270" y1="84" x2="270" y2="520" stroke="#f5f1ea" stroke-width="10"/>
+  <line x1="116" y1="296" x2="424" y2="296" stroke="#f5f1ea" stroke-width="10"/>
+  <!-- Soft diagonal daylight -->
+  <polygon points="116,296 424,296 680,600 220,600" fill="url(#sunShaft)"/>
+  <!-- Drafting table & horizon forms -->
+  <rect x="0" y="456" width="800" height="144" fill="#d3dce2"/>
+  <rect x="44" y="438" width="712" height="22" rx="4" fill="#ffffff"/>
+  <rect x="488" y="138" width="218" height="260" rx="6" fill="#ffffff" stroke="#c7d3db" stroke-width="2"/>
+  <rect x="514" y="166" width="166" height="96" rx="3" fill="#1d5b79" opacity="0.9"/>
+  <path d="M514 262h166v-26c-38-22-72-24-110-4-20 10-38 14-56 12z" fill="#c7d9e2" opacity="0.5"/>
+  <rect x="514" y="286" width="112" height="12" rx="6" fill="#c7d3db"/>
+  <rect x="514" y="310" width="146" height="8" rx="4" fill="#dce4e9"/>
+  <rect x="514" y="328" width="132" height="8" rx="4" fill="#dce4e9"/>
+  <rect x="514" y="356" width="74" height="18" rx="9" fill="#9c4a2d" opacity="0.82"/>
+  <!-- Table objects: vessel, notebook, swatches -->
+  <rect x="148" y="408" width="176" height="30" rx="3" fill="#ece3d5"/>
+  <rect x="158" y="400" width="156" height="10" rx="2" fill="#ffffff"/>
+  <rect x="358" y="366" width="54" height="72" rx="24" fill="#1d5b79"/>
+  <rect x="366" y="360" width="38" height="12" rx="5" fill="#14435a"/>
+  <rect x="520" y="418" width="128" height="20" rx="3" fill="#b7c6d0"/>
+  <circle cx="678" cy="422" r="16" fill="#c89f81"/>
+  <!-- Subtle architectural grid rule -->
+  <line x1="488" y1="98" x2="706" y2="98" stroke="#9fb1bd" stroke-width="1.5" stroke-dasharray="4 6"/>
+  <circle cx="706" cy="98" r="4" fill="#1d5b79"/>
+</svg>

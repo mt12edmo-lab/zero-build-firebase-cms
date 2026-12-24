@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="Harborline Studio — Calm, zero-build websites">
+  <rect width="1200" height="630" fill="#f8f9fa"/>
+  <rect x="0" y="0" width="1200" height="12" fill="#1d5b79"/>
+  <g stroke="#e0e7ec" stroke-width="1.5">
+    <line x1="820" y1="0" x2="820" y2="630"/>
+    <line x1="940" y1="0" x2="940" y2="630"/>
+    <line x1="1060" y1="0" x2="1060" y2="630"/>
+    <line x1="760" y1="180" x2="1200" y2="180"/>
+    <line x1="760" y1="360" x2="1200" y2="360"/>
+    <line x1="760" y1="500" x2="1200" y2="500"/>
+  </g>
+  <rect x="860" y="138" width="248" height="354" rx="124" fill="#e3eff5"/>
+  <path d="M910 422V298a74 74 0 0 1 148 0v124" fill="none" stroke="#1d5b79" stroke-width="6" stroke-linecap="round"/>
+  <line x1="888" y1="422" x2="1080" y2="422" stroke="#1d5b79" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="984" cy="292" r="18" fill="#1d5b79"/>
+  <!-- Brand lockup -->
+  <rect x="88" y="168" width="60" height="60" rx="14" fill="#1d5b79"/>
+  <path d="M103 210v-14a15 15 0 0 1 30 0v14" fill="none" stroke="#f8f9fa" stroke-width="3.2" stroke-linecap="round"/>
+  <line x1="99" y1="210" x2="137" y2="210" stroke="#f8f9fa" stroke-width="3.2" stroke-linecap="round"/>
+  <text x="168" y="210" font-family="Georgia, serif" font-size="38" fill="#132230">Harborline Studio</text>
+  <text x="88" y="318" font-family="Georgia, serif" font-size="60" font-weight="700" fill="#132230">Calm, durable websites</text>
+  <text x="88" y="384" font-family="Georgia, serif" font-size="60" font-weight="700" fill="#1d5b79">without the bloat.</text>
+  <text x="88" y="454" font-family="system-ui, -apple-system, sans-serif" font-size="26" fill="#4b5d6b">Zero-build HTML, CSS, native ES modules, and a free-tier CMS.</text>
+  <text x="88" y="532" font-family="ui-monospace, monospace" font-size="20" fill="#4b5d6b">harborline-demo.example</text>
+</svg>

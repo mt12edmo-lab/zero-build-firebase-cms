@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="cms-firebase-config" content="./js/firebase-config.example.js">
+  <title>Admin Editor — Harborline Studio CMS</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/tokens.css?v=1">
+  <link rel="stylesheet" href="admin.css?v=1">
+</head>
+<body>
+  <section id="auth-gate" class="auth-gate" aria-labelledby="auth-title">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="assets/favicon.svg" alt="" width="40" height="40">
+        <div>
+          <h1 id="auth-title">Harborline CMS</h1>
+          <p class="panel-hint">Zero-build site content editor</p>
+        </div>
+      </div>
+
+      <p id="auth-note" class="auth-note" data-state="demo" role="status">
+        Offline demo mode detected. No Firebase project is connected yet, so edits save locally in browser storage for previewing.
+      </p>
+
+      <div class="auth-actions">
+        <button id="demo-launch-btn" class="btn btn-primary" type="button">Launch Demo Editor</button>
+        <button id="google-signin-btn" class="btn btn-primary" type="button" hidden>Sign in with Google</button>
+      </div>
+
+      <a class="auth-back" href="index.html">Back to public site</a>
+    </div>
+  </section>
+
+  <div id="admin-app" hidden>
+    <header class="admin-topbar">
+      <div class="topbar-left">
+        <strong>Harborline CMS</strong>
+        <span id="mode-pill" class="mode-pill" data-mode="demo">Demo Mode</span>
+        <span id="unsaved-badge" class="unsaved-badge" hidden>Unsaved changes</span>
+      </div>
+      <div class="topbar-right">
+        <a class="btn" href="index.html">Preview site</a>
+        <button id="publish-btn" class="btn btn-primary" type="button">Save demo preview</button>
+        <button id="signout-btn" class="btn" type="button">Exit demo</button>
+      </div>
+    </header>
+
+    <div class="admin-workspace">
+      <nav class="admin-tabs" role="tablist" aria-label="Content sections">
+        <button id="tab-general" class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="panel-general">General &amp; Theme</button>
+        <button id="tab-hero-about" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-hero-about">Hero &amp; About</button>
+        <button id="tab-services" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-services">Services</button>
+        <button id="tab-social-proof" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-social-proof">Notes &amp; FAQ</button>
+        <button id="tab-media" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-media">Media</button>
+        <button id="tab-contact" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-contact">Contact &amp; Tools</button>
+      </nav>
+
+      <main class="admin-main">
+        <div id="admin-toast" class="toast-banner" role="status" aria-live="polite" hidden></div>
+
+        <section id="panel-general" class="panel-card" role="tabpanel" aria-labelledby="tab-general" tabindex="-1">
+          <h2>General &amp; Theme</h2>
+          <p class="panel-hint">Brand identity and default color palette applied to the public site.</p>
+          <div class="field-grid">
+            <div class="field">
+              <label for="field-theme">Active theme</label>
+              <select id="field-theme">
+                <option value="light">Light (Coastal Editorial)</option>
+                <option value="warm">Warm (Linen &amp; Terracotta)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="field-brand-name">Brand name</label>
+              <input id="field-brand-name" type="text" maxlength="80">
+            </div>
+            <div class="field field-full">
+              <label for="field-brand-tagline">Tagline</label>
+              <input id="field-brand-tagline" type="text" maxlength="200">
+            </div>
+            <div class="field">
+              <label for="field-brand-location">Location label</label>
+              <input id="field-brand-location" type="text" maxlength="80">
+            </div>
+            <div class="field">
+              <label for="field-brand-copyright">Copyright holder</label>
+              <input id="field-brand-copyright" type="text" maxlength="80">
+            </div>
+            <div class="field field-full">
+              <label for="field-brand-domain">Canonical domain (https://)</label>
+              <input id="field-brand-domain" type="url" maxlength="200">
+            </div>
+          </div>
+        </section>
+
+        <section id="panel-hero-about" class="panel-card" role="tabpanel" aria-labelledby="tab-hero-about" tabindex="-1" hidden>
+          <h2>Hero</h2>
+          <div class="field-grid">
+            <div class="field">
+              <label for="field-hero-eyebrow">Eyebrow</label>
+              <input id="field-hero-eyebrow" type="text" maxlength="80">
+            </div>
+            <div class="field">
+              <label for="field-hero-headline">Headline</label>
+              <input id="field-hero-headline" type="text" maxlength="160">
+            </div>
+            <div class="field field-full">
+              <label for="field-hero-subheadline">Subheadline</label>
+              <textarea id="field-hero-subheadline" maxlength="400"></textarea>
+            </div>
+            <div class="field">
+              <label for="field-hero-primary-label">Primary button label</label>
+              <input id="field-hero-primary-label" type="text" maxlength="50">
+            </div>
+            <div class="field">
+              <label for="field-hero-primary-href">Primary button link (#anchor or https://)</label>
+              <input id="field-hero-primary-href" type="text" maxlength="200">
+            </div>
+            <div class="field">
+              <label for="field-hero-secondary-label">Secondary button label</label>
+              <input id="field-hero-secondary-label" type="text" maxlength="50">
+            </div>
+            <div class="field">
+              <label for="field-hero-secondary-href">Secondary button link (#anchor or https://)</label>
+              <input id="field-hero-secondary-href" type="text" maxlength="200">
+            </div>
+          </div>
+
+          <h2>About</h2>
+          <div class="field-grid">
+            <div class="field">
+              <label for="field-about-eyebrow">Eyebrow</label>
+              <input id="field-about-eyebrow" type="text" maxlength="60">
+            </div>
+            <div class="field">
+              <label for="field-about-title">Section title</label>
+              <input id="field-about-title" type="text" maxlength="140">
+            </div>
+            <div class="field field-full">
+              <label for="field-about-paragraphs">Paragraphs (separate with a blank line, max 6)</label>
+              <textarea id="field-about-paragraphs" maxlength="5000"></textarea>
+            </div>
+          </div>
+          <h3>Highlights</h3>
+          <div id="highlights-editor"></div>
+        </section>
+
+        <section id="panel-services" class="panel-card" role="tabpanel" aria-labelledby="tab-services" tabindex="-1" hidden>
+          <h2>Services</h2>
+          <div class="field-grid">
+            <div class="field">
+              <label for="field-services-eyebrow">Eyebrow</label>
+              <input id="field-services-eyebrow" type="text" maxlength="60">
+            </div>
+            <div class="field">
+              <label for="field-services-title">Section title</label>
+              <input id="field-services-title" type="text" maxlength="120">
+            </div>
+            <div class="field field-full">
+              <label for="field-services-intro">Intro copy</label>
+              <textarea id="field-services-intro" maxlength="320"></textarea>
+            </div>
+          </div>
+          <div id="services-editor"></div>
+        </section>
+
+        <section id="panel-social-proof" class="panel-card" role="tabpanel" aria-labelledby="tab-social-proof" tabindex="-1" hidden>
+          <h2>Client Notes</h2>
+          <div class="field-grid">
+            <div class="field">
+              <label for="field-testimonials-eyebrow">Eyebrow</label>
+              <input id="field-testimonials-eyebrow" type="text" maxlength="60">
+            </div>
+            <div class="field">
+              <label for="field-testimonials-title">Section title</label>
+              <input id="field-testimonials-title" type="text" maxlength="120">
+            </div>
+          </div>
+          <div id="testimonials-editor"></div>
+
+          <h2>FAQ</h2>
+          <div class="field-grid">
+            <div class="field">
+              <label for="field-faq-eyebrow">Eyebrow</label>
+              <input id="field-faq-eyebrow" type="text" maxlength="60">
+            </div>
+            <div class="field">
+              <label for="field-faq-title">Section title</label>
+              <input id="field-faq-title" type="text" maxlength="120">
+            </div>
+          </div>
+          <div id="faqs-editor"></div>
+        </section>
+
+        <section id="panel-media" class="panel-card" role="tabpanel" aria-labelledby="tab-media" tabindex="-1" hidden>
+          <h2>Media Slots</h2>
+          <p class="panel-hint">Accepts JPEG, PNG, and WebP only (SVG uploads are blocked). Files are compressed client-side to stay well under the Firestore 1 MiB document limit.</p>
+          <div class="media-grid">
+            <div class="media-slot">
+              <h3>Hero image</h3>
+              <img id="hero-media-preview" src="assets/hero-studio.svg" alt="Hero slot preview" width="400" height="300">
+              <span id="hero-media-meta" class="media-meta"></span>
+              <div class="field">
+                <label for="field-hero-image-alt">Hero alt text</label>
+                <input id="field-hero-image-alt" type="text" maxlength="240">
+              </div>
+              <div class="tools-row">
+                <label class="btn btn-sm" for="hero-media-input">Upload image</label>
+                <input id="hero-media-input" class="sr-only-input" type="file" accept="image/jpeg,image/png,image/webp">
+                <button id="hero-media-reset" class="btn btn-sm" type="button">Reset default</button>
+              </div>
+            </div>
+
+            <div class="media-slot">
+              <h3>About image</h3>
+              <img id="about-media-preview" src="assets/about-studio.svg" alt="About slot preview" width="400" height="300">
+              <span id="about-media-meta" class="media-meta"></span>
+              <div class="field">
+                <label for="field-about-image-alt">About alt text</label>
+                <input id="field-about-image-alt" type="text" maxlength="240">
+              </div>
+              <div class="tools-row">
+                <label class="btn btn-sm" for="about-media-input">Upload image</label>
+                <input id="about-media-input" class="sr-only-input" type="file" accept="image/jpeg,image/png,image/webp">
+                <button id="about-media-reset" class="btn btn-sm" type="button">Reset default</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="panel-contact" class="panel-card" role="tabpanel" aria-labelledby="tab-contact" tabindex="-1" hidden>
+          <h2>Contact &amp; Form Relay</h2>
+          <div class="field-grid">
+            <div class="field">
+              <label for="field-contact-eyebrow">Eyebrow</label>
+              <input id="field-contact-eyebrow" type="text" maxlength="60">
+            </div>
+            <div class="field">
+              <label for="field-contact-title">Section title</label>
+              <input id="field-contact-title" type="text" maxlength="120">
+            </div>
+            <div class="field field-full">
+              <label for="field-contact-intro">Intro copy</label>
+              <textarea id="field-contact-intro" maxlength="320"></textarea>
+            </div>
+            <div class="field">
+              <label for="field-contact-email">Public contact email</label>
+              <input id="field-contact-email" type="email" maxlength="254">
+            </div>
+            <div class="field">
+              <label for="field-contact-hours">Hours</label>
+              <input id="field-contact-hours" type="text" maxlength="120">
+            </div>
+            <div class="field">
+              <label for="field-contact-location">Location note</label>
+              <input id="field-contact-location" type="text" maxlength="160">
+            </div>
+            <div class="field">
+              <label for="field-contact-submit-label">Submit button label</label>
+              <input id="field-contact-submit-label" type="text" maxlength="50">
+            </div>
+            <div class="field field-full">
+              <label for="field-contact-web3forms">Web3Forms access key (leave blank for offline demo mode)</label>
+              <input id="field-contact-web3forms" type="text" maxlength="120" autocomplete="off" placeholder="Leave blank for demo fallback">
+            </div>
+          </div>
+
+          <h2>JSON Backup &amp; Reset</h2>
+          <p class="panel-hint">Export your current content as JSON, import a sanitized backup, or restore the default Harborline Studio demo copy.</p>
+          <div class="tools-row">
+            <button id="export-json-btn" class="btn" type="button">Export JSON</button>
+            <label class="btn" for="import-json-input">Import JSON</label>
+            <input id="import-json-input" class="sr-only-input" type="file" accept="application/json,.json">
+            <button id="reset-defaults-btn" class="btn btn-danger" type="button">Reset to defaults</button>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module" src="js/admin.js?v=1"></script>
+</body>
+</html>
