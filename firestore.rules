@@ -2,12 +2,12 @@ rules_version = '2';
 
 // Assumed Data Model:
 //   Collection: site / Document: content (single public CMS document)
-//   Top-level keys (all required, no extras, no updatedBy):
+//   Top-level keys (13 required, exact key count via size() + direct access to all N keys, no updatedBy):
 //     schemaVersion (int == 1), theme ('light' | 'warm'), brand (map),
 //     hero (map), servicesSection (map), services (list <= 8), about (map),
 //     testimonialsSection (map), testimonials (list <= 6),
 //     faqSection (map), faqs (list <= 12), contact (map),
-//     updatedAt (timestamp or ISO string <= 40 chars).
+//     updatedAt (must equal request.time via serverTimestamp()).
 //
 // Access Matrix:
 //   /site/content:
@@ -23,8 +23,8 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email_verified == true
-        && request.auth.token.email in ['admin@example.com'];
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '').lower() in ['admin@example.com'];
     }
 
     function isStr(val, maxLen) {
@@ -38,14 +38,20 @@ service cloud.firestore {
     function isValidEmail(email) {
       return email is string
         && email.size() <= 254
-        && email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$');
+        && email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?([.][a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*[.][a-zA-Z]{2,}$');
+    }
+
+    function isValidHttpsUrl(val, maxLen) {
+      return val is string
+        && val.size() <= maxLen
+        && val.matches('^https://[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?([.][a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(/[^\\x00-\\x20\\x7f]*)?$');
     }
 
     function isSafeHref(val) {
       return val is string
         && val.size() > 0
         && val.size() <= 500
-        && (val.matches('^#[a-zA-Z0-9_-]+$') || val.matches('^https://.*'));
+        && (val.matches('^#[a-zA-Z0-9_-]+$') || isValidHttpsUrl(val, 500));
     }
 
     function isSafeMediaSrc(val) {
@@ -53,35 +59,30 @@ service cloud.firestore {
         && val.size() > 0
         && val.size() <= 220000
         && (
-          (!val.matches('.*[.][.].*') && val.matches('^assets/[a-zA-Z0-9._-]+[.](svg|webp|jpg|jpeg|png)$'))
-          || (val.size() <= 500 && val.matches('^https://.*'))
-          || val.matches('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$')
+          (val.size() <= 200
+            && val.matches('^assets/[a-zA-Z0-9][a-zA-Z0-9._-]*[.](svg|webp|jpg|jpeg|png)$')
+            && !val.matches('.*[.][.].*'))
+          || isValidHttpsUrl(val, 500)
+          || val.matches('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$')
         );
     }
 
+    // Every map checks m.size() == N AND accesses/validates all N required keys directly
+    // (missing key fails closed; extra key fails size() == N). This avoids duplicate
+    // keys().hasAll()/hasOnly() overhead to stay comfortably below Firestore's 1,000-expression cap.
     function isValidBrand(b) {
       return b is map
-        && b.keys().hasAll(['name', 'tagline', 'location', 'domain', 'copyright'])
-        && b.keys().hasOnly(['name', 'tagline', 'location', 'domain', 'copyright'])
+        && b.size() == 5
         && isNonEmptyStr(b.name, 80)
         && isStr(b.tagline, 200)
         && isStr(b.location, 80)
-        && isStr(b.domain, 200) && b.domain.matches('^https://.*')
+        && isValidHttpsUrl(b.domain, 200)
         && isNonEmptyStr(b.copyright, 80);
     }
 
     function isValidHero(h) {
       return h is map
-        && h.keys().hasAll([
-          'eyebrow', 'headline', 'subheadline', 'primaryCtaLabel',
-          'primaryCtaHref', 'secondaryCtaLabel', 'secondaryCtaHref',
-          'imageSrc', 'imageAlt'
-        ])
-        && h.keys().hasOnly([
-          'eyebrow', 'headline', 'subheadline', 'primaryCtaLabel',
-          'primaryCtaHref', 'secondaryCtaLabel', 'secondaryCtaHref',
-          'imageSrc', 'imageAlt'
-        ])
+        && h.size() == 9
         && isStr(h.eyebrow, 80)
         && isNonEmptyStr(h.headline, 160)
         && isStr(h.subheadline, 400)
@@ -95,8 +96,7 @@ service cloud.firestore {
 
     function isValidServicesSection(s) {
       return s is map
-        && s.keys().hasAll(['eyebrow', 'title', 'intro'])
-        && s.keys().hasOnly(['eyebrow', 'title', 'intro'])
+        && s.size() == 3
         && isStr(s.eyebrow, 60)
         && isStr(s.title, 120)
         && isStr(s.intro, 320);
@@ -104,10 +104,9 @@ service cloud.firestore {
 
     function isValidService(item) {
       return item is map
-        && item.keys().hasAll(['id', 'icon', 'title', 'summary', 'duration', 'price'])
-        && item.keys().hasOnly(['id', 'icon', 'title', 'summary', 'duration', 'price'])
+        && item.size() == 6
         && isNonEmptyStr(item.id, 64)
-        && item.id.matches('^[a-z0-9-]+$')
+        && item.id.matches('^[a-z0-9]([a-z0-9-]*[a-z0-9])?$')
         && item.icon in ['compass', 'layers', 'sparkles', 'calendar', 'shield', 'globe', 'check', 'mail']
         && isNonEmptyStr(item.title, 80)
         && isStr(item.summary, 400)
@@ -115,134 +114,102 @@ service cloud.firestore {
         && isStr(item.price, 40);
     }
 
-    function isValidServiceAt(items, i) {
-      return i >= items.size() || isValidService(items[i]);
-    }
-
     function isValidServices(items) {
       return items is list
         && items.size() <= 8
-        && isValidServiceAt(items, 0)
-        && isValidServiceAt(items, 1)
-        && isValidServiceAt(items, 2)
-        && isValidServiceAt(items, 3)
-        && isValidServiceAt(items, 4)
-        && isValidServiceAt(items, 5)
-        && isValidServiceAt(items, 6)
-        && isValidServiceAt(items, 7);
+        && (0 >= items.size() || isValidService(items[0]))
+        && (1 >= items.size() || isValidService(items[1]))
+        && (2 >= items.size() || isValidService(items[2]))
+        && (3 >= items.size() || isValidService(items[3]))
+        && (4 >= items.size() || isValidService(items[4]))
+        && (5 >= items.size() || isValidService(items[5]))
+        && (6 >= items.size() || isValidService(items[6]))
+        && (7 >= items.size() || isValidService(items[7]));
     }
 
     function isValidHighlight(item) {
       return item is map
-        && item.keys().hasAll(['value', 'label'])
-        && item.keys().hasOnly(['value', 'label'])
+        && item.size() == 2
         && isStr(item.value, 32)
         && isStr(item.label, 80);
     }
 
-    function isValidHighlightAt(items, i) {
-      return i >= items.size() || isValidHighlight(items[i]);
-    }
-
-    function isValidParagraphAt(items, i) {
-      return i >= items.size() || isStr(items[i], 1200);
-    }
-
     function isValidAbout(a) {
       return a is map
-        && a.keys().hasAll(['eyebrow', 'title', 'paragraphs', 'highlights', 'imageSrc', 'imageAlt'])
-        && a.keys().hasOnly(['eyebrow', 'title', 'paragraphs', 'highlights', 'imageSrc', 'imageAlt'])
+        && a.size() == 6
         && isStr(a.eyebrow, 60)
         && isStr(a.title, 140)
         && a.paragraphs is list && a.paragraphs.size() >= 1 && a.paragraphs.size() <= 6
-        && isValidParagraphAt(a.paragraphs, 0)
-        && isValidParagraphAt(a.paragraphs, 1)
-        && isValidParagraphAt(a.paragraphs, 2)
-        && isValidParagraphAt(a.paragraphs, 3)
-        && isValidParagraphAt(a.paragraphs, 4)
-        && isValidParagraphAt(a.paragraphs, 5)
+        && (0 >= a.paragraphs.size() || isNonEmptyStr(a.paragraphs[0], 1200))
+        && (1 >= a.paragraphs.size() || isNonEmptyStr(a.paragraphs[1], 1200))
+        && (2 >= a.paragraphs.size() || isNonEmptyStr(a.paragraphs[2], 1200))
+        && (3 >= a.paragraphs.size() || isNonEmptyStr(a.paragraphs[3], 1200))
+        && (4 >= a.paragraphs.size() || isNonEmptyStr(a.paragraphs[4], 1200))
+        && (5 >= a.paragraphs.size() || isNonEmptyStr(a.paragraphs[5], 1200))
         && a.highlights is list && a.highlights.size() <= 6
-        && isValidHighlightAt(a.highlights, 0)
-        && isValidHighlightAt(a.highlights, 1)
-        && isValidHighlightAt(a.highlights, 2)
-        && isValidHighlightAt(a.highlights, 3)
-        && isValidHighlightAt(a.highlights, 4)
-        && isValidHighlightAt(a.highlights, 5)
+        && (0 >= a.highlights.size() || isValidHighlight(a.highlights[0]))
+        && (1 >= a.highlights.size() || isValidHighlight(a.highlights[1]))
+        && (2 >= a.highlights.size() || isValidHighlight(a.highlights[2]))
+        && (3 >= a.highlights.size() || isValidHighlight(a.highlights[3]))
+        && (4 >= a.highlights.size() || isValidHighlight(a.highlights[4]))
+        && (5 >= a.highlights.size() || isValidHighlight(a.highlights[5]))
         && isSafeMediaSrc(a.imageSrc)
         && isStr(a.imageAlt, 240);
     }
 
     function isValidSimpleHeader(s) {
       return s is map
-        && s.keys().hasAll(['eyebrow', 'title'])
-        && s.keys().hasOnly(['eyebrow', 'title'])
+        && s.size() == 2
         && isStr(s.eyebrow, 60)
         && isStr(s.title, 120);
     }
 
     function isValidTestimonial(item) {
       return item is map
-        && item.keys().hasAll(['quote', 'author', 'role'])
-        && item.keys().hasOnly(['quote', 'author', 'role'])
+        && item.size() == 3
         && isStr(item.quote, 500)
         && isStr(item.author, 80)
         && isStr(item.role, 100);
     }
 
-    function isValidTestimonialAt(items, i) {
-      return i >= items.size() || isValidTestimonial(items[i]);
-    }
-
     function isValidTestimonials(items) {
       return items is list
         && items.size() <= 6
-        && isValidTestimonialAt(items, 0)
-        && isValidTestimonialAt(items, 1)
-        && isValidTestimonialAt(items, 2)
-        && isValidTestimonialAt(items, 3)
-        && isValidTestimonialAt(items, 4)
-        && isValidTestimonialAt(items, 5);
+        && (0 >= items.size() || isValidTestimonial(items[0]))
+        && (1 >= items.size() || isValidTestimonial(items[1]))
+        && (2 >= items.size() || isValidTestimonial(items[2]))
+        && (3 >= items.size() || isValidTestimonial(items[3]))
+        && (4 >= items.size() || isValidTestimonial(items[4]))
+        && (5 >= items.size() || isValidTestimonial(items[5]));
     }
 
     function isValidFaq(item) {
       return item is map
-        && item.keys().hasAll(['question', 'answer'])
-        && item.keys().hasOnly(['question', 'answer'])
+        && item.size() == 2
         && isStr(item.question, 200)
         && isStr(item.answer, 800);
-    }
-
-    function isValidFaqAt(items, i) {
-      return i >= items.size() || isValidFaq(items[i]);
     }
 
     function isValidFaqs(items) {
       return items is list
         && items.size() <= 12
-        && isValidFaqAt(items, 0)
-        && isValidFaqAt(items, 1)
-        && isValidFaqAt(items, 2)
-        && isValidFaqAt(items, 3)
-        && isValidFaqAt(items, 4)
-        && isValidFaqAt(items, 5)
-        && isValidFaqAt(items, 6)
-        && isValidFaqAt(items, 7)
-        && isValidFaqAt(items, 8)
-        && isValidFaqAt(items, 9)
-        && isValidFaqAt(items, 10)
-        && isValidFaqAt(items, 11);
+        && (0 >= items.size() || isValidFaq(items[0]))
+        && (1 >= items.size() || isValidFaq(items[1]))
+        && (2 >= items.size() || isValidFaq(items[2]))
+        && (3 >= items.size() || isValidFaq(items[3]))
+        && (4 >= items.size() || isValidFaq(items[4]))
+        && (5 >= items.size() || isValidFaq(items[5]))
+        && (6 >= items.size() || isValidFaq(items[6]))
+        && (7 >= items.size() || isValidFaq(items[7]))
+        && (8 >= items.size() || isValidFaq(items[8]))
+        && (9 >= items.size() || isValidFaq(items[9]))
+        && (10 >= items.size() || isValidFaq(items[10]))
+        && (11 >= items.size() || isValidFaq(items[11]));
     }
 
     function isValidContact(c) {
       return c is map
-        && c.keys().hasAll([
-          'eyebrow', 'title', 'intro', 'email',
-          'hours', 'locationNote', 'submitLabel', 'web3formsKey'
-        ])
-        && c.keys().hasOnly([
-          'eyebrow', 'title', 'intro', 'email',
-          'hours', 'locationNote', 'submitLabel', 'web3formsKey'
-        ])
+        && c.size() == 8
         && isStr(c.eyebrow, 60)
         && isStr(c.title, 120)
         && isStr(c.intro, 320)
@@ -250,23 +217,13 @@ service cloud.firestore {
         && isStr(c.hours, 120)
         && isStr(c.locationNote, 160)
         && isNonEmptyStr(c.submitLabel, 50)
-        && isStr(c.web3formsKey, 120);
+        && isStr(c.web3formsKey, 120)
+        && c.web3formsKey.matches('^$|^[a-zA-Z0-9-]+$');
     }
 
     function isValidSiteContent(data) {
-      return data.keys().hasAll([
-          'schemaVersion', 'theme', 'brand', 'hero',
-          'servicesSection', 'services', 'about',
-          'testimonialsSection', 'testimonials',
-          'faqSection', 'faqs', 'contact', 'updatedAt'
-        ])
-        && data.keys().hasOnly([
-          'schemaVersion', 'theme', 'brand', 'hero',
-          'servicesSection', 'services', 'about',
-          'testimonialsSection', 'testimonials',
-          'faqSection', 'faqs', 'contact', 'updatedAt'
-        ])
-        && data.schemaVersion == 1
+      return data.size() == 13
+        && data.schemaVersion is int && data.schemaVersion == 1
         && data.theme in ['light', 'warm']
         && isValidBrand(data.brand)
         && isValidHero(data.hero)
@@ -278,7 +235,7 @@ service cloud.firestore {
         && isValidSimpleHeader(data.faqSection)
         && isValidFaqs(data.faqs)
         && isValidContact(data.contact)
-        && (data.updatedAt is timestamp || (data.updatedAt is string && data.updatedAt.size() <= 40));
+        && data.updatedAt == request.time;
     }
 
     match /site/content {

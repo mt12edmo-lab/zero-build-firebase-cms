@@ -74,13 +74,18 @@ line_checked_ext = {
     ".html", ".css", ".js", ".json", ".md", ".rules",
     ".sh", ".yml", ".yaml", ".xml", ".txt", ".svg",
 }
+image_ext = {".png", ".webp", ".jpg", ".jpeg", ".ico"}
+asset_ext = image_ext | {".svg"}
 for p in sorted(root.rglob("*")):
     if ".git" in p.parts or not p.is_file():
         continue
     size = p.stat().st_size
-    if size >= 45 * 1024:
-        errors.append(f"File >= 45 KiB ({size} B): {p}")
-    if p.suffix in line_checked_ext:
+    if p.suffix.lower() in asset_ext:
+        if size >= 150 * 1024:
+            errors.append(f"Asset >= 150 KB ({size} B): {p}")
+    elif size >= 45 * 1024:
+        errors.append(f"Source file >= 45 KiB ({size} B): {p}")
+    if p.suffix.lower() in line_checked_ext:
         lines = sum(1 for _ in p.open("r", encoding="utf-8"))
         if lines >= 450:
             errors.append(f"File >= 450 lines ({lines} lines): {p}")
@@ -91,9 +96,12 @@ if not agents_md.is_file():
 elif agents_md.stat().st_size >= 3072:
     errors.append(f"AGENTS.md >= 3072 bytes ({agents_md.stat().st_size} B)")
 
-for asset in sorted((root / "public/assets").glob("*")):
-    if asset.is_file() and asset.stat().st_size >= 150 * 1024:
-        errors.append(f"Asset >= 150 KB: {asset}")
+for asset_dir in (root / "public/assets", root / "docs/images"):
+    if not asset_dir.is_dir():
+        continue
+    for asset in sorted(asset_dir.glob("*")):
+        if asset.is_file() and asset.stat().st_size >= 150 * 1024:
+            errors.append(f"Asset >= 150 KB: {asset}")
 
 # 3. firebase.json header order & CSP strictness
 fb = json.loads((root / "firebase.json").read_text(encoding="utf-8"))
@@ -160,7 +168,7 @@ for p in sorted((root / "public/js").glob("*.js")):
         errors.append(f"Unexpected email literal {em} in {p}")
 
 for p in sorted(root.rglob("*")):
-    if ".git" in p.parts or not p.is_file():
+    if ".git" in p.parts or not p.is_file() or p.suffix.lower() in image_ext:
         continue
     rel = p.as_posix()
     text = p.read_text(encoding="utf-8")
@@ -181,8 +189,8 @@ if not rules_lines or rules_lines[0].strip() != "rules_version = '2';":
     errors.append("firestore.rules line 1 must be: rules_version = '2';")
 if sum(1 for line in rules_lines if "rules_version" in line) != 1:
     errors.append("firestore.rules must declare rules_version exactly once")
-if "request.auth.token.email_verified == true" not in rules_text:
-    errors.append("firestore.rules must check request.auth.token.email_verified == true")
+if not re.search(r"request\.auth\.token\.(email_verified|get\('email_verified',\s*false\))\s*==\s*true", rules_text):
+    errors.append("firestore.rules must verify email_verified == true")
 if "data:image/(webp|jpeg|png)" not in rules_text:
     errors.append("firestore.rules missing raster data-image MIME check")
 if "svg+xml" in rules_text:
@@ -193,7 +201,8 @@ for idx, line in enumerate(rules_lines, 1):
     stripped = line.strip()
     if stripped.startswith("//"):
         continue
-    if "?" in stripped and ":" in stripped:
+    code_only = re.sub(r"'[^']*'|\"[^\"]*\"", "", stripped)
+    if "?" in code_only and ":" in code_only:
         errors.append(f"Ternary operator in firestore.rules:{idx}")
     if r"\." in stripped or r"\-" in stripped:
         errors.append(f"Invalid regex escape in firestore.rules:{idx}")

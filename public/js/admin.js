@@ -14,6 +14,7 @@ import { bindMediaSlot } from './admin-media.js';
 import { getDefaultContent } from './default-content.js';
 import { ICON_NAMES } from './icons.js';
 import {
+  SAFE_EMAIL_RE,
   VALID_THEMES,
   clearDemoDraft,
   deepMerge,
@@ -79,10 +80,13 @@ function sanitizeSlug(value, fallback) {
 
 const trimList = (items, max, mapFn) => (Array.isArray(items) ? items : []).slice(0, max).map(mapFn);
 const trimHeader = (s) => ({ eyebrow: trimStr(s.eyebrow, 60), title: trimStr(s.title, 120) });
+const clampHref = (v, fb) => { const h = safeHref(v); return h === '#' || h.length > 500 ? fb : h; };
+const clampMedia = (v, fb) => { const m = safeMediaSrc(v, fb); return m.startsWith('https://') && m.length > 500 ? fb : m; };
 
 function normalizePayload(source) {
   const base = deepMerge(getDefaultContent(), source);
   const paragraphs = trimList(base.about.paragraphs, 6, (p) => trimStr(p, 1200)).filter(Boolean);
+  const domain = safeHttpsUrl(base.brand.domain);
 
   return {
     schemaVersion: 1,
@@ -91,7 +95,7 @@ function normalizePayload(source) {
       name: trimStr(base.brand.name, 80) || 'Harborline Studio',
       tagline: trimStr(base.brand.tagline, 200),
       location: trimStr(base.brand.location, 80),
-      domain: safeHttpsUrl(base.brand.domain) || 'https://harborline-demo.example',
+      domain: domain && domain.length <= 200 ? domain : 'https://harborline-demo.example',
       copyright: trimStr(base.brand.copyright, 80) || 'Harborline Studio',
     },
     hero: {
@@ -99,10 +103,10 @@ function normalizePayload(source) {
       headline: trimStr(base.hero.headline, 160),
       subheadline: trimStr(base.hero.subheadline, 400),
       primaryCtaLabel: trimStr(base.hero.primaryCtaLabel, 50),
-      primaryCtaHref: safeHref(base.hero.primaryCtaHref || '#contact'),
+      primaryCtaHref: clampHref(base.hero.primaryCtaHref, '#contact'),
       secondaryCtaLabel: trimStr(base.hero.secondaryCtaLabel, 50),
-      secondaryCtaHref: safeHref(base.hero.secondaryCtaHref || '#services'),
-      imageSrc: safeMediaSrc(base.hero.imageSrc, 'assets/hero-studio.svg'),
+      secondaryCtaHref: clampHref(base.hero.secondaryCtaHref, '#services'),
+      imageSrc: clampMedia(base.hero.imageSrc, 'assets/hero-studio.svg'),
       imageAlt: trimStr(base.hero.imageAlt, 240),
     },
     servicesSection: { ...trimHeader(base.servicesSection), intro: trimStr(base.servicesSection.intro, 320) },
@@ -119,7 +123,7 @@ function normalizePayload(source) {
       title: trimStr(base.about.title, 140),
       paragraphs: paragraphs.length ? paragraphs : ['Add your studio overview here.'],
       highlights: trimList(base.about.highlights, 6, (h) => ({ value: trimStr(h.value, 32), label: trimStr(h.label, 80) })),
-      imageSrc: safeMediaSrc(base.about.imageSrc, 'assets/about-studio.svg'),
+      imageSrc: clampMedia(base.about.imageSrc, 'assets/about-studio.svg'),
       imageAlt: trimStr(base.about.imageAlt, 240),
     },
     testimonialsSection: trimHeader(base.testimonialsSection),
@@ -268,6 +272,9 @@ function enterEditor(activeMode) {
 
 async function publishDraft() {
   const payload = normalizePayload(draft);
+  if (!payload.hero.headline) return showToast('error', 'Hero headline is required.');
+  if (!SAFE_EMAIL_RE.test(payload.contact.email)) return showToast('error', 'Enter a valid public contact email.');
+  if (!/^[a-zA-Z0-9-]*$/.test(payload.contact.web3formsKey)) return showToast('error', 'Web3Forms key must use letters, digits, or hyphens only.');
   const btn = $('publish-btn');
   btn.disabled = true;
 
@@ -292,7 +299,7 @@ async function publishDraft() {
   } catch (err) {
     const code = err && err.code ? String(err.code) : '';
     const msg = code === 'permission-denied'
-      ? 'Permission denied. Confirm your signed-in Google email is listed in firestore.rules.'
+      ? 'Permission denied. Confirm your signed-in Google email is listed in firestore.rules and all fields meet validation limits.'
       : (err instanceof Error ? err.message : 'Unable to save content.');
     showToast('error', msg);
   } finally {
