@@ -11,6 +11,8 @@ Zero-build static site and single-document Cloud Firestore CMS template (Firebas
 - `public/robots.txt`, `public/sitemap.xml` — crawler rules and placeholder sitemap
 - `firebase.json`, `firestore.rules`, `firestore.indexes.json`, `.firebaserc.example` — Hosting CSP/headers and Firestore security rules
 - `examples/sample-content.json` — sanitized `site/content` mirror of `public/js/default-content.js`
+- `scripts/` — `check.sh` (zero-dep verification gate) and `init.sh` (adopter bootstrap)
+- `.github/workflows/ci.yml` — CI running `check.sh` and an isolated `init.sh` smoke test
 - `.agents/rules/` — scoped invariant rules (`always_on` + `glob`)
 - `.agents/skills/` — multi-step workflows (`setup-site`, `deploy-verify`, `add-section`)
 
@@ -27,11 +29,8 @@ Zero-build static site and single-document Cloud Firestore CMS template (Firebas
 
 ```bash
 python3 -m http.server 8080 --directory public
-python3 -m json.tool firebase.json > /dev/null
-python3 -m json.tool firestore.indexes.json > /dev/null
-python3 -m json.tool .firebaserc.example > /dev/null
-python3 -m json.tool examples/sample-content.json > /dev/null
-for f in public/js/*.js; do node --check "$f"; done
+bash scripts/check.sh           # template repo (before every commit/PR)
+bash scripts/check.sh --adopter # adopter checkout (after scripts/init.sh)
 ```
 
-Once Phase 2 lands, run `bash scripts/check.sh` before every commit or deploy. See `.agents/rules/` for file-scoped constraints and `.agents/skills/` for step-by-step workflows.
+See `.agents/rules/` for file-scoped constraints and `.agents/skills/` for step-by-step workflows.
