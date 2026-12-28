@@ -130,7 +130,7 @@ Full threat model, API-key FAQ, and vulnerability reporting instructions live in
 | XSS / HTML injection | DOM APIs only (`createElement`, `createElementNS`, `textContent`); zero `innerHTML`, `eval`, inline executable scripts, or inline `style=` |
 | Weak CSP / broken Auth popups | Strict `default-src 'none'` CSP in `firebase.json`; `/admin{,.html}` block placed strictly after `**/*.@(html|css|js)` with `COOP: same-origin-allow-popups` and `X-Robots-Tag: noindex, nofollow` |
 | Unauthorized Firestore writes | `firestore.rules` requires `request.auth.token.email_verified == true` + exact allowlisted email; `list` and `delete` denied; default-deny catch-all |
-| Malicious SVG / 1 MiB DoS | Client canvas compressor and `firestore.rules` accept only `webp`/`jpeg`/`png` base64 data URLs (strictly rejecting `image/svg+xml`), bounded `hasAll`/`hasOnly`, and explicit string/list limits |
+| Malicious SVG / 1 MiB DoS | Client canvas compressor and `firestore.rules` accept only `webp`/`jpeg`/`png` base64 data URLs (`={0,2}`, strictly rejecting `image/svg+xml`), exact `size()` + direct-key validation, and bounded string/list limits |
 | Prototype pollution | `deepMerge()` in `public/js/shared.js` blocks `__proto__`, `constructor`, and `prototype` |
 | Visitor PII leakage | Forms relay straight to Web3Forms; zero visitor submissions enter Firestore |
 | Admin email leakage | Writes `updatedAt` only — never emits or stores `updatedBy` |
