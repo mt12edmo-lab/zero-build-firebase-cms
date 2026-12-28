@@ -134,7 +134,7 @@ import urllib.parse
 
 project_id = os.environ["INIT_PROJECT_ID"].strip()
 domain_raw = os.environ["INIT_DOMAIN"].strip().rstrip("/")
-admin_email = os.environ["INIT_ADMIN_EMAIL"].strip()
+admin_email = os.environ["INIT_ADMIN_EMAIL"].strip().lower()
 api_key = os.environ["INIT_API_KEY"].strip()
 sender_id = os.environ["INIT_SENDER_ID"].strip()
 app_id = os.environ["INIT_APP_ID"].strip()
@@ -148,7 +148,7 @@ if parsed.scheme != "https" or not parsed.netloc or parsed.path or parsed.query 
     sys.exit(f"Invalid --domain: {domain_raw!r} (expected bare origin like https://example.com)")
 domain = f"https://{parsed.netloc}"
 
-if not re.fullmatch(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", admin_email):
+if not re.fullmatch(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}", admin_email):
     sys.exit(f"Invalid --admin-email: {admin_email!r}")
 
 root = pathlib.Path(".")
@@ -185,7 +185,23 @@ for hp in html_targets:
     ).replace("https://harborline-demo.example", domain)
     html_updates[hp] = updated
 
-# 5. robots.txt and sitemap.xml
+# 5. public/404.html root-relative links for root Firebase Hosting
+not_found_path = root / "public/404.html"
+not_found_out = not_found_path.read_text(encoding="utf-8")
+for old, new in [
+    ('href="assets/favicon.svg"', 'href="/assets/favicon.svg"'),
+    ('src="assets/favicon.svg"', 'src="/assets/favicon.svg"'),
+    ('href="css/tokens.css?v=1"', 'href="/css/tokens.css?v=1"'),
+    ('href="css/layout.css?v=1"', 'href="/css/layout.css?v=1"'),
+    ('href="./"', 'href="/"'),
+    ('href="./#services"', 'href="/#services"'),
+    ('href="./#about"', 'href="/#about"'),
+    ('href="./#contact"', 'href="/#contact"'),
+    ('href="admin.html"', 'href="/admin.html"'),
+]:
+    not_found_out = not_found_out.replace(old, new)
+
+# 6. robots.txt and sitemap.xml
 robots_path = root / "public/robots.txt"
 robots_out = robots_path.read_text(encoding="utf-8").replace("https://harborline-demo.example", domain)
 
@@ -199,6 +215,7 @@ actions = [
     (rules_path, rules_out, f"set admin email allowlist to {admin_email}"),
     (robots_path, robots_out, f"update sitemap URL to {domain}"),
     (sitemap_path, sitemap_out, f"update canonical URL to {domain} and lastmod to {today}"),
+    (not_found_path, not_found_out, "rewrite 404.html links to root-relative paths"),
 ]
 for hp, content in html_updates.items():
     actions.append((hp, content, "switch meta config path and canonical domain"))

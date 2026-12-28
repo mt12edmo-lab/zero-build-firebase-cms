@@ -1,0 +1,29 @@
+name: Feature request
+description: Propose a minimal, zero-build, Spark-free-tier improvement.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Proposals should stay compatible with the $0/month Firebase Spark tier and zero-build architecture (plain HTML5/CSS3/native ES modules).
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What problem does this solve for template adopters?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the smallest clean change that fits this repo.
+    validations:
+      required: true
+  - type: checkboxes
+    id: guardrails
+    attributes:
+      label: Guardrail alignment
+      options:
+        - label: Stays on Firebase Spark free tier ($0/month) with no visitor PII in Firestore
+        - label: Requires zero build step and zero runtime npm dependencies

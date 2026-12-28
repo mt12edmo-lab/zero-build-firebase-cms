@@ -47,12 +47,15 @@ jobs:
           bash scripts/init.sh \
             --project-id demo-spark-site \
             --domain https://demo-site.example \
-            --admin-email owner@demo-site.example \
+            --admin-email Owner@Demo-Site.example \
             --api-key DEMO_PUBLIC_KEY
           test -f .firebaserc
           test -f public/js/firebase-config.js
+          grep -q "'owner@demo-site.example'" firestore.rules
           grep -q 'content="./js/firebase-config.js"' public/index.html
           grep -q 'content="./js/firebase-config.js"' public/admin.html
+          grep -q 'href="/css/tokens.css?v=1"' public/404.html
+          grep -q 'href="/"' public/404.html
           bash scripts/check.sh --adopter
 
       # Optional: once mt12edmo-lab/antigravity-repo-audit is published with a

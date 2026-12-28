@@ -74,13 +74,18 @@ line_checked_ext = {
     ".html", ".css", ".js", ".json", ".md", ".rules",
     ".sh", ".yml", ".yaml", ".xml", ".txt", ".svg",
 }
+image_ext = {".png", ".webp", ".jpg", ".jpeg", ".ico"}
+asset_ext = image_ext | {".svg"}
 for p in sorted(root.rglob("*")):
     if ".git" in p.parts or not p.is_file():
         continue
     size = p.stat().st_size
-    if size >= 45 * 1024:
-        errors.append(f"File >= 45 KiB ({size} B): {p}")
-    if p.suffix in line_checked_ext:
+    if p.suffix.lower() in asset_ext:
+        if size >= 150 * 1024:
+            errors.append(f"Asset >= 150 KB ({size} B): {p}")
+    elif size >= 45 * 1024:
+        errors.append(f"Source file >= 45 KiB ({size} B): {p}")
+    if p.suffix.lower() in line_checked_ext:
         lines = sum(1 for _ in p.open("r", encoding="utf-8"))
         if lines >= 450:
             errors.append(f"File >= 450 lines ({lines} lines): {p}")
@@ -91,9 +96,12 @@ if not agents_md.is_file():
 elif agents_md.stat().st_size >= 3072:
     errors.append(f"AGENTS.md >= 3072 bytes ({agents_md.stat().st_size} B)")
 
-for asset in sorted((root / "public/assets").glob("*")):
-    if asset.is_file() and asset.stat().st_size >= 150 * 1024:
-        errors.append(f"Asset >= 150 KB: {asset}")
+for asset_dir in (root / "public/assets", root / "docs/images"):
+    if not asset_dir.is_dir():
+        continue
+    for asset in sorted(asset_dir.glob("*")):
+        if asset.is_file() and asset.stat().st_size >= 150 * 1024:
+            errors.append(f"Asset >= 150 KB: {asset}")
 
 # 3. firebase.json header order & CSP strictness
 fb = json.loads((root / "firebase.json").read_text(encoding="utf-8"))
@@ -160,15 +168,15 @@ for p in sorted((root / "public/js").glob("*.js")):
         errors.append(f"Unexpected email literal {em} in {p}")
 
 for p in sorted(root.rglob("*")):
-    if ".git" in p.parts or not p.is_file():
+    if ".git" in p.parts or not p.is_file() or p.suffix.lower() in image_ext:
         continue
     rel = p.as_posix()
     text = p.read_text(encoding="utf-8")
     if is_template:
         for em in email_re.findall(text):
-            if em not in allowed_template_emails:
+            if em.lower() not in allowed_template_emails:
                 errors.append(f"Non-placeholder email {em} in template file {rel}")
-            if rel.startswith("public/js/") and em == "admin@example.com":
+            if rel.startswith("public/js/") and em.lower() == "admin@example.com":
                 errors.append(f"Hardcoded admin@example.com in {rel}")
     if is_template or rel != "public/js/firebase-config.js":
         if api_key_re.search(text):
@@ -181,8 +189,8 @@ if not rules_lines or rules_lines[0].strip() != "rules_version = '2';":
     errors.append("firestore.rules line 1 must be: rules_version = '2';")
 if sum(1 for line in rules_lines if "rules_version" in line) != 1:
     errors.append("firestore.rules must declare rules_version exactly once")
-if "request.auth.token.email_verified == true" not in rules_text:
-    errors.append("firestore.rules must check request.auth.token.email_verified == true")
+if not re.search(r"request\.auth\.token\.(email_verified|get\('email_verified',\s*false\))\s*==\s*true", rules_text):
+    errors.append("firestore.rules must verify email_verified == true")
 if "data:image/(webp|jpeg|png)" not in rules_text:
     errors.append("firestore.rules missing raster data-image MIME check")
 if "svg+xml" in rules_text:
@@ -193,7 +201,8 @@ for idx, line in enumerate(rules_lines, 1):
     stripped = line.strip()
     if stripped.startswith("//"):
         continue
-    if "?" in stripped and ":" in stripped:
+    code_only = re.sub(r"'[^']*'|\"[^\"]*\"", "", stripped)
+    if "?" in code_only and ":" in code_only:
         errors.append(f"Ternary operator in firestore.rules:{idx}")
     if r"\." in stripped or r"\-" in stripped:
         errors.append(f"Invalid regex escape in firestore.rules:{idx}")
@@ -266,7 +275,13 @@ import {
   safeHttpsUrl,
   safeMediaSrc,
 } from './public/js/shared.js';
-import { DEFAULT_CONTENT } from './public/js/default-content.js';
+import { DEFAULT_CONTENT, getDefaultContent } from './public/js/default-content.js';
+import {
+  REPEATER_LIMITS,
+  normalizePayload,
+  sanitizeSlug,
+  validateDraftForPublish,
+} from './public/js/admin-schema.js';
 import { FIREBASE_CONFIG } from './public/js/firebase-config.example.js';
 
 if (process.env.CHECK_MODE === 'template') {
@@ -282,19 +297,36 @@ assert.equal(Object.prototype.hasOwnProperty.call(merged, '__proto__'), false);
 assert.equal(Object.prototype.hasOwnProperty.call(merged, 'constructor'), false);
 assert.equal(Object.prototype.hasOwnProperty.call(merged, 'prototype'), false);
 
+// Media & base64 padding checks
 assert.equal(SAFE_DATA_IMAGE_RE.test('data:image/webp;base64,AAAA'), true);
-assert.equal(SAFE_DATA_IMAGE_RE.test('data:image/jpeg;base64,AAAA'), true);
-assert.equal(SAFE_DATA_IMAGE_RE.test('data:image/png;base64,AAAA'), true);
+assert.equal(SAFE_DATA_IMAGE_RE.test('data:image/jpeg;base64,AAAA=='), true);
+assert.equal(SAFE_DATA_IMAGE_RE.test('data:image/png;base64,AAAA='), true);
+assert.equal(SAFE_DATA_IMAGE_RE.test('data:image/webp;base64,AAAA===='), false);
 assert.equal(SAFE_DATA_IMAGE_RE.test('data:image/svg+xml;base64,AAAA'), false);
 
+// Strict HTTPS host/port/no-IPv4/no-userinfo checks
 assert.equal(safeHttpsUrl('https://harborline-demo.example/page'), 'https://harborline-demo.example/page');
-assert.equal(safeHttpsUrl('http://harborline-demo.example/'), '');
-assert.equal(safeHttpsUrl('javascript:alert(1)'), '');
+assert.equal(safeHttpsUrl('https://studio.xn--p1ai:8443/ok'), 'https://studio.xn--p1ai:8443/ok');
+for (const bad of [
+  'http://harborline-demo.example/',
+  'javascript:alert(1)',
+  'https://127.0.0.1/',
+  'https://169.254.169.254/',
+  'https://localhost/',
+  'https://[::1]/',
+  'https://user' + ':pass' + '@' + 'example.com/',
+  'https://example.com:0/',
+  'https://example.com:99999/',
+]) {
+  assert.equal(safeHttpsUrl(bad), '', `expected rejection for ${bad}`);
+}
 assert.equal(safeHref('#contact'), '#contact');
 assert.equal(safeHref('javascript:alert(1)'), '#');
 
 assert.equal(safeMediaSrc('assets/hero-studio.svg', 'fallback.svg'), 'assets/hero-studio.svg');
 assert.equal(safeMediaSrc('assets/../secret.svg', 'fallback.svg'), 'fallback.svg');
+assert.equal(safeMediaSrc('assets/.hidden.svg', 'fallback.svg'), 'fallback.svg');
+assert.equal(safeMediaSrc(`assets/${'a'.repeat(195)}.svg`, 'fallback.svg'), 'fallback.svg');
 assert.equal(safeMediaSrc('data:image/svg+xml;base64,AAAA', 'fallback.svg'), 'fallback.svg');
 assert.equal(safeMediaSrc('http://insecure.example/x.png', 'fallback.svg'), 'fallback.svg');
 
@@ -312,6 +344,39 @@ assert.equal(
   'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js',
 );
 assert.throws(() => getFirebaseCdnUrl('13.5.1', 'evil-module'));
+
+// admin-schema.js tests: slug truncation, explicit validation errors, and clamping
+assert.equal(sanitizeSlug(`${'a'.repeat(63)}-b`, 'fallback'), 'a'.repeat(63));
+assert.equal(sanitizeSlug('---', 'fallback'), 'fallback');
+assert.equal(validateDraftForPublish(getDefaultContent()).ok, true);
+
+for (const [label, mutate] of [
+  ['http domain', (d) => { d.brand.domain = 'http://bad.example'; }],
+  ['ipv4 domain', (d) => { d.brand.domain = 'https://127.0.0.1/'; }],
+  ['bad cta href', (d) => { d.hero.primaryCtaHref = 'not-a-link'; }],
+  ['blank headline', (d) => { d.hero.headline = '   '; }],
+  ['bad email', (d) => { d.contact.email = 'hi' + '@' + '-bad.example'; }],
+  ['bad web3forms key', (d) => { d.contact.web3formsKey = 'bad key!'; }],
+]) {
+  const bad = getDefaultContent();
+  mutate(bad);
+  const res = validateDraftForPublish(bad);
+  assert.equal(res.ok, false, `expected validation failure for ${label}`);
+  assert.ok(res.errors.length > 0, `expected error message for ${label}`);
+}
+
+const oversized = getDefaultContent();
+oversized.services = Array.from({ length: 9 }, (_, i) => ({ id: `s-${i}`, icon: 'compass', title: `S${i}`, summary: '', duration: '', price: '' }));
+oversized.about.paragraphs = Array.from({ length: 8 }, (_, i) => `P${i}`);
+oversized.about.highlights = Array.from({ length: 7 }, (_, i) => ({ value: `${i}`, label: 'L' }));
+oversized.testimonials = Array.from({ length: 7 }, (_, i) => ({ quote: 'Q', author: `A${i}`, role: 'R' }));
+oversized.faqs = Array.from({ length: 12 }, (_, i) => ({ question: `Q${i}`, answer: 'A' }));
+const clamped = normalizePayload(oversized);
+assert.equal(clamped.services.length, REPEATER_LIMITS.services);
+assert.equal(clamped.about.paragraphs.length, REPEATER_LIMITS.paragraphs);
+assert.equal(clamped.about.highlights.length, REPEATER_LIMITS.highlights);
+assert.equal(clamped.testimonials.length, REPEATER_LIMITS.testimonials);
+assert.equal(clamped.faqs.length, REPEATER_LIMITS.faqs);
 JS
 
 echo "==> All checks passed!"

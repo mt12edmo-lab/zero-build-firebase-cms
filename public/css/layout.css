@@ -380,6 +380,41 @@ p {
   gap: 1.25rem;
 }
 
+/* Custom 404 page */
+.not-found {
+  min-height: calc(100vh - var(--header-height));
+  display: grid;
+  place-items: center;
+  padding: 2rem var(--gutter);
+}
+
+.not-found-card {
+  width: min(100%, 34rem);
+  padding: clamp(2rem, 5vw, 3rem);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  box-shadow: var(--shadow-md);
+  text-align: center;
+}
+
+.not-found-card h1 {
+  font-size: var(--text-2xl);
+  margin-bottom: 0.75rem;
+}
+
+.not-found-card p {
+  color: var(--ink-muted);
+  margin-bottom: 1.75rem;
+}
+
+.not-found-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
 @media (max-width: 900px) {
   .site-nav {
     display: none;

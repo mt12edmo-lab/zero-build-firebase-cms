@@ -1,0 +1,36 @@
+name: Bug report
+description: Report a defect in the template, security rules, scripts, or demo editor.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do **not** report security vulnerabilities here — use [GitHub Security Advisories](https://github.com/mt12edmo-lab/zero-build-firebase-cms/security/advisories/new) instead.
+        Do not paste live Firebase configs, Web3Forms keys, or personal emails.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `python3 -m http.server 8080 --directory public`
+        2. Open `/admin.html`
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: "Browser / OS / Python & Node versions / template or adopter mode"
+  - type: textarea
+    id: checks
+    attributes:
+      label: Output from `bash scripts/check.sh` (optional)
+      render: shell

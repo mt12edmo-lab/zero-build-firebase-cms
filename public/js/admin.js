@@ -11,8 +11,8 @@ import {
   renderTestimonialsEditor,
 } from './admin-editors.js';
 import { bindMediaSlot } from './admin-media.js';
+import { REPEATER_LIMITS, normalizePayload, validateDraftForPublish } from './admin-schema.js';
 import { getDefaultContent } from './default-content.js';
-import { ICON_NAMES } from './icons.js';
 import {
   VALID_THEMES,
   clearDemoDraft,
@@ -20,13 +20,9 @@ import {
   getFirebaseCdnUrl,
   loadFirebaseConfig,
   readDemoDraft,
-  safeHref,
-  safeHttpsUrl,
-  safeMediaSrc,
   writeDemoDraft,
 } from './shared.js';
 
-const ICON_SET = new Set(ICON_NAMES);
 let mode = 'demo';
 let dirty = false;
 let draft = getDefaultContent();
@@ -62,99 +58,6 @@ function setAuthNote(state, message) {
 function setVal(id, value) {
   const input = $(id);
   if (input) input.value = value == null ? '' : String(value);
-}
-
-function trimStr(value, maxLen) {
-  return String(value || '').trim().slice(0, maxLen);
-}
-
-function sanitizeSlug(value, fallback) {
-  const cleaned = String(value || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 64);
-  return cleaned || fallback;
-}
-
-const trimList = (items, max, mapFn) => (Array.isArray(items) ? items : []).slice(0, max).map(mapFn);
-const trimHeader = (s) => ({ eyebrow: trimStr(s.eyebrow, 60), title: trimStr(s.title, 120) });
-
-function normalizePayload(source) {
-  const base = deepMerge(getDefaultContent(), source);
-  const paragraphs = trimList(base.about.paragraphs, 6, (p) => trimStr(p, 1200)).filter(Boolean);
-
-  return {
-    schemaVersion: 1,
-    theme: VALID_THEMES.has(base.theme) ? base.theme : 'light',
-    brand: {
-      name: trimStr(base.brand.name, 80) || 'Harborline Studio',
-      tagline: trimStr(base.brand.tagline, 200),
-      location: trimStr(base.brand.location, 80),
-      domain: safeHttpsUrl(base.brand.domain) || 'https://harborline-demo.example',
-      copyright: trimStr(base.brand.copyright, 80) || 'Harborline Studio',
-    },
-    hero: {
-      eyebrow: trimStr(base.hero.eyebrow, 80),
-      headline: trimStr(base.hero.headline, 160),
-      subheadline: trimStr(base.hero.subheadline, 400),
-      primaryCtaLabel: trimStr(base.hero.primaryCtaLabel, 50),
-      primaryCtaHref: safeHref(base.hero.primaryCtaHref || '#contact'),
-      secondaryCtaLabel: trimStr(base.hero.secondaryCtaLabel, 50),
-      secondaryCtaHref: safeHref(base.hero.secondaryCtaHref || '#services'),
-      imageSrc: safeMediaSrc(base.hero.imageSrc, 'assets/hero-studio.svg'),
-      imageAlt: trimStr(base.hero.imageAlt, 240),
-    },
-    servicesSection: { ...trimHeader(base.servicesSection), intro: trimStr(base.servicesSection.intro, 320) },
-    services: trimList(base.services, 8, (s, idx) => ({
-      id: sanitizeSlug(s.id || s.title, `service-${idx + 1}`),
-      icon: ICON_SET.has(s.icon) ? s.icon : 'compass',
-      title: trimStr(s.title, 80) || `Service ${idx + 1}`,
-      summary: trimStr(s.summary, 400),
-      duration: trimStr(s.duration, 40),
-      price: trimStr(s.price, 40),
-    })),
-    about: {
-      eyebrow: trimStr(base.about.eyebrow, 60),
-      title: trimStr(base.about.title, 140),
-      paragraphs: paragraphs.length ? paragraphs : ['Add your studio overview here.'],
-      highlights: trimList(base.about.highlights, 6, (h) => ({ value: trimStr(h.value, 32), label: trimStr(h.label, 80) })),
-      imageSrc: safeMediaSrc(base.about.imageSrc, 'assets/about-studio.svg'),
-      imageAlt: trimStr(base.about.imageAlt, 240),
-    },
-    testimonialsSection: trimHeader(base.testimonialsSection),
-    testimonials: trimList(base.testimonials, 6, (t) => ({
-      quote: trimStr(t.quote, 500),
-      author: trimStr(t.author, 80),
-      role: trimStr(t.role, 100),
-    })),
-    faqSection: trimHeader(base.faqSection),
-    faqs: trimList(base.faqs, 12, (f) => ({ question: trimStr(f.question, 200), answer: trimStr(f.answer, 800) })),
-    contact: {
-      ...trimHeader(base.contact),
-      intro: trimStr(base.contact.intro, 320),
-      email: trimStr(base.contact.email, 254),
-      hours: trimStr(base.contact.hours, 120),
-      locationNote: trimStr(base.contact.locationNote, 160),
-      submitLabel: trimStr(base.contact.submitLabel, 50) || 'Send inquiry',
-      web3formsKey: trimStr(base.contact.web3formsKey, 120),
-    },
-    updatedAt: new Date().toISOString(),
-  };
-}
-
-function hydrateRepeaters() {
-  const bind = (id, path, renderFn) => {
-    renderFn($(id), getPath(draft, path), (next, rerender) => {
-      setPath(draft, path, next);
-      setDirty(true);
-      if (rerender) hydrateRepeaters();
-    });
-  };
-  bind('services-editor', 'services', renderServicesEditor);
-  bind('highlights-editor', 'about.highlights', renderHighlightsEditor);
-  bind('testimonials-editor', 'testimonials', renderTestimonialsEditor);
-  bind('faqs-editor', 'faqs', renderFaqsEditor);
 }
 
 const STATIC_FIELDS = [
@@ -204,6 +107,20 @@ function setPath(obj, path, value) {
   target[last] = value;
 }
 
+function hydrateRepeaters() {
+  const bind = (id, path, renderFn, maxItems) => {
+    renderFn($(id), getPath(draft, path), (next, rerender) => {
+      setPath(draft, path, next);
+      setDirty(true);
+      if (rerender) hydrateRepeaters();
+    }, maxItems);
+  };
+  bind('services-editor', 'services', renderServicesEditor, REPEATER_LIMITS.services);
+  bind('highlights-editor', 'about.highlights', renderHighlightsEditor, REPEATER_LIMITS.highlights);
+  bind('testimonials-editor', 'testimonials', renderTestimonialsEditor, REPEATER_LIMITS.testimonials);
+  bind('faqs-editor', 'faqs', renderFaqsEditor, REPEATER_LIMITS.faqs);
+}
+
 function hydrateForm(content) {
   document.documentElement.dataset.theme = VALID_THEMES.has(content.theme) ? content.theme : 'light';
   for (const [id, path, kind] of STATIC_FIELDS) {
@@ -226,7 +143,7 @@ function bindStaticFields() {
         setPath(draft, path, nextTheme);
         document.documentElement.dataset.theme = nextTheme;
       } else if (kind === 'paragraphs') {
-        const list = input.value.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).slice(0, 6);
+        const list = input.value.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).slice(0, REPEATER_LIMITS.paragraphs);
         setPath(draft, path, list);
       } else {
         setPath(draft, path, input.value);
@@ -267,7 +184,12 @@ function enterEditor(activeMode) {
 }
 
 async function publishDraft() {
-  const payload = normalizePayload(draft);
+  const check = validateDraftForPublish(draft);
+  if (!check.ok) {
+    showToast('error', check.errors[0]);
+    return;
+  }
+  const payload = check.payload;
   const btn = $('publish-btn');
   btn.disabled = true;
 
@@ -292,7 +214,7 @@ async function publishDraft() {
   } catch (err) {
     const code = err && err.code ? String(err.code) : '';
     const msg = code === 'permission-denied'
-      ? 'Permission denied. Confirm your signed-in Google email is listed in firestore.rules.'
+      ? 'Permission denied. Confirm your signed-in Google email is listed in firestore.rules and all fields meet validation limits.'
       : (err instanceof Error ? err.message : 'Unable to save content.');
     showToast('error', msg);
   } finally {

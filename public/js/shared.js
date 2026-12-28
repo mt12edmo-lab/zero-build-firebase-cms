@@ -6,10 +6,12 @@
 export const BLOCKED_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 // Strictly disallow SVG data URLs to prevent script-bearing uploads.
-export const SAFE_DATA_IMAGE_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
-export const SAFE_RELATIVE_ASSET_RE = /^assets\/[a-zA-Z0-9._-]+\.(svg|webp|jpg|jpeg|png)$/;
+export const SAFE_DATA_IMAGE_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/;
+export const SAFE_RELATIVE_ASSET_RE = /^assets\/[a-zA-Z0-9][a-zA-Z0-9._-]*\.(svg|webp|jpg|jpeg|png)$/;
 export const SAFE_ANCHOR_RE = /^#[a-zA-Z0-9_-]+$/;
-export const SAFE_EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+export const SAFE_EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
+export const SAFE_HTTPS_URL_RE = /^https:\/\/([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+([a-zA-Z]{2,}|xn--[a-zA-Z0-9-]+)(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(\/[^\x00-\x20\x7f"<>]*)?$/;
+export const MAX_RELATIVE_ASSET_LENGTH = 200;
 export const MAX_DATA_IMAGE_LENGTH = 220000;
 export const DEMO_STORAGE_KEY = 'harborline_cms_demo_draft_v1';
 export const VALID_THEMES = new Set(['light', 'warm']);
@@ -78,10 +80,11 @@ export function deepMerge(target, source) {
 export function safeHttpsUrl(value) {
   if (typeof value !== 'string') return '';
   const trimmed = value.trim();
-  if (!trimmed) return '';
+  if (!trimmed || !SAFE_HTTPS_URL_RE.test(trimmed)) return '';
   try {
     const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:' ? parsed.href : '';
+    if (parsed.protocol !== 'https:') return '';
+    return SAFE_HTTPS_URL_RE.test(parsed.href) ? parsed.href : '';
   } catch {
     return '';
   }
@@ -107,7 +110,11 @@ export function safeMediaSrc(value, fallback = '') {
   if (SAFE_DATA_IMAGE_RE.test(trimmed) && trimmed.length <= MAX_DATA_IMAGE_LENGTH) {
     return trimmed;
   }
-  if (!trimmed.includes('..') && SAFE_RELATIVE_ASSET_RE.test(trimmed)) {
+  if (
+    trimmed.length <= MAX_RELATIVE_ASSET_LENGTH &&
+    !trimmed.includes('..') &&
+    SAFE_RELATIVE_ASSET_RE.test(trimmed)
+  ) {
     return trimmed;
   }
   return safeHttpsUrl(trimmed) || fallback;
