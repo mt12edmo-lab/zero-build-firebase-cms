@@ -94,7 +94,7 @@ bash scripts/init.sh \
   --admin-email owner@demo-site.example
 ```
 
-`scripts/init.sh` generates gitignored `.firebaserc` and `public/js/firebase-config.js`, switches `<meta name="cms-firebase-config">` to `./js/firebase-config.js` in `index.html` and `admin.html`, replaces `'admin@example.com'` in `firestore.rules`, and updates canonical domains and `<lastmod>` in `robots.txt` and `sitemap.xml`.
+`scripts/init.sh` generates gitignored `.firebaserc` and `public/js/firebase-config.js`, switches `<meta name="cms-firebase-config">` to `./js/firebase-config.js` in `index.html` and `admin.html`, replaces `'admin@example.com'` in `firestore.rules` (lowercased automatically), rewrites `public/404.html` links to root-relative paths for Firebase Hosting, and updates canonical domains and `<lastmod>` in `robots.txt` and `sitemap.xml`.
 
 ### 5. Verify and deploy
 

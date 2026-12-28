@@ -6,7 +6,7 @@ Zero-build static site and single-document Cloud Firestore CMS template (Firebas
 
 - `public/index.html`, `public/admin.html`, `public/404.html`, `public/admin.css` — site, CMS editor, and 404 page
 - `public/css/` — `tokens.css` (light/warm themes), `layout.css`, `sections.css`
-- `public/js/` — `shared.js`, `icons.js`, `firebase-config.example.js`, `default-content.js`, `booking-form.js`, `site.js`, `admin-media.js`, `admin-editors.js`, `admin.js`
+- `public/js/` — `shared.js`, `icons.js`, `firebase-config.example.js`, `default-content.js`, `booking-form.js`, `site.js`, `admin-media.js`, `admin-editors.js`, `admin-schema.js`, `admin.js`
 - `public/assets/`, `docs/images/` — neutral SVGs and compressed WebP screenshots (< 150 KB each)
 - `public/robots.txt`, `public/sitemap.xml` — crawler rules and placeholder sitemap
 - `firebase.json`, `firestore.rules`, `firestore.indexes.json`, `.firebaserc.example` — Hosting CSP/headers and Firestore rules

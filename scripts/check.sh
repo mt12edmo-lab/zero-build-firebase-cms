@@ -174,9 +174,9 @@ for p in sorted(root.rglob("*")):
     text = p.read_text(encoding="utf-8")
     if is_template:
         for em in email_re.findall(text):
-            if em not in allowed_template_emails:
+            if em.lower() not in allowed_template_emails:
                 errors.append(f"Non-placeholder email {em} in template file {rel}")
-            if rel.startswith("public/js/") and em == "admin@example.com":
+            if rel.startswith("public/js/") and em.lower() == "admin@example.com":
                 errors.append(f"Hardcoded admin@example.com in {rel}")
     if is_template or rel != "public/js/firebase-config.js":
         if api_key_re.search(text):
@@ -275,7 +275,13 @@ import {
   safeHttpsUrl,
   safeMediaSrc,
 } from './public/js/shared.js';
-import { DEFAULT_CONTENT } from './public/js/default-content.js';
+import { DEFAULT_CONTENT, getDefaultContent } from './public/js/default-content.js';
+import {
+  REPEATER_LIMITS,
+  normalizePayload,
+  sanitizeSlug,
+  validateDraftForPublish,
+} from './public/js/admin-schema.js';
 import { FIREBASE_CONFIG } from './public/js/firebase-config.example.js';
 
 if (process.env.CHECK_MODE === 'template') {
@@ -291,19 +297,36 @@ assert.equal(Object.prototype.hasOwnProperty.call(merged, '__proto__'), false);
 assert.equal(Object.prototype.hasOwnProperty.call(merged, 'constructor'), false);
 assert.equal(Object.prototype.hasOwnProperty.call(merged, 'prototype'), false);
 
+// Media & base64 padding checks
 assert.equal(SAFE_DATA_IMAGE_RE.test('data:image/webp;base64,AAAA'), true);
-assert.equal(SAFE_DATA_IMAGE_RE.test('data:image/jpeg;base64,AAAA'), true);
-assert.equal(SAFE_DATA_IMAGE_RE.test('data:image/png;base64,AAAA'), true);
+assert.equal(SAFE_DATA_IMAGE_RE.test('data:image/jpeg;base64,AAAA=='), true);
+assert.equal(SAFE_DATA_IMAGE_RE.test('data:image/png;base64,AAAA='), true);
+assert.equal(SAFE_DATA_IMAGE_RE.test('data:image/webp;base64,AAAA===='), false);
 assert.equal(SAFE_DATA_IMAGE_RE.test('data:image/svg+xml;base64,AAAA'), false);
 
+// Strict HTTPS host/port/no-IPv4/no-userinfo checks
 assert.equal(safeHttpsUrl('https://harborline-demo.example/page'), 'https://harborline-demo.example/page');
-assert.equal(safeHttpsUrl('http://harborline-demo.example/'), '');
-assert.equal(safeHttpsUrl('javascript:alert(1)'), '');
+assert.equal(safeHttpsUrl('https://studio.xn--p1ai:8443/ok'), 'https://studio.xn--p1ai:8443/ok');
+for (const bad of [
+  'http://harborline-demo.example/',
+  'javascript:alert(1)',
+  'https://127.0.0.1/',
+  'https://169.254.169.254/',
+  'https://localhost/',
+  'https://[::1]/',
+  'https://user' + ':pass' + '@' + 'example.com/',
+  'https://example.com:0/',
+  'https://example.com:99999/',
+]) {
+  assert.equal(safeHttpsUrl(bad), '', `expected rejection for ${bad}`);
+}
 assert.equal(safeHref('#contact'), '#contact');
 assert.equal(safeHref('javascript:alert(1)'), '#');
 
 assert.equal(safeMediaSrc('assets/hero-studio.svg', 'fallback.svg'), 'assets/hero-studio.svg');
 assert.equal(safeMediaSrc('assets/../secret.svg', 'fallback.svg'), 'fallback.svg');
+assert.equal(safeMediaSrc('assets/.hidden.svg', 'fallback.svg'), 'fallback.svg');
+assert.equal(safeMediaSrc(`assets/${'a'.repeat(195)}.svg`, 'fallback.svg'), 'fallback.svg');
 assert.equal(safeMediaSrc('data:image/svg+xml;base64,AAAA', 'fallback.svg'), 'fallback.svg');
 assert.equal(safeMediaSrc('http://insecure.example/x.png', 'fallback.svg'), 'fallback.svg');
 
@@ -321,6 +344,39 @@ assert.equal(
   'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js',
 );
 assert.throws(() => getFirebaseCdnUrl('13.5.1', 'evil-module'));
+
+// admin-schema.js tests: slug truncation, explicit validation errors, and clamping
+assert.equal(sanitizeSlug(`${'a'.repeat(63)}-b`, 'fallback'), 'a'.repeat(63));
+assert.equal(sanitizeSlug('---', 'fallback'), 'fallback');
+assert.equal(validateDraftForPublish(getDefaultContent()).ok, true);
+
+for (const [label, mutate] of [
+  ['http domain', (d) => { d.brand.domain = 'http://bad.example'; }],
+  ['ipv4 domain', (d) => { d.brand.domain = 'https://127.0.0.1/'; }],
+  ['bad cta href', (d) => { d.hero.primaryCtaHref = 'not-a-link'; }],
+  ['blank headline', (d) => { d.hero.headline = '   '; }],
+  ['bad email', (d) => { d.contact.email = 'hi' + '@' + '-bad.example'; }],
+  ['bad web3forms key', (d) => { d.contact.web3formsKey = 'bad key!'; }],
+]) {
+  const bad = getDefaultContent();
+  mutate(bad);
+  const res = validateDraftForPublish(bad);
+  assert.equal(res.ok, false, `expected validation failure for ${label}`);
+  assert.ok(res.errors.length > 0, `expected error message for ${label}`);
+}
+
+const oversized = getDefaultContent();
+oversized.services = Array.from({ length: 9 }, (_, i) => ({ id: `s-${i}`, icon: 'compass', title: `S${i}`, summary: '', duration: '', price: '' }));
+oversized.about.paragraphs = Array.from({ length: 8 }, (_, i) => `P${i}`);
+oversized.about.highlights = Array.from({ length: 7 }, (_, i) => ({ value: `${i}`, label: 'L' }));
+oversized.testimonials = Array.from({ length: 7 }, (_, i) => ({ quote: 'Q', author: `A${i}`, role: 'R' }));
+oversized.faqs = Array.from({ length: 12 }, (_, i) => ({ question: `Q${i}`, answer: 'A' }));
+const clamped = normalizePayload(oversized);
+assert.equal(clamped.services.length, REPEATER_LIMITS.services);
+assert.equal(clamped.about.paragraphs.length, REPEATER_LIMITS.paragraphs);
+assert.equal(clamped.about.highlights.length, REPEATER_LIMITS.highlights);
+assert.equal(clamped.testimonials.length, REPEATER_LIMITS.testimonials);
+assert.equal(clamped.faqs.length, REPEATER_LIMITS.faqs);
 JS
 
 echo "==> All checks passed!"

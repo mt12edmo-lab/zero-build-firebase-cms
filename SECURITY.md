@@ -32,15 +32,16 @@ Only the latest release on `main` receives security updates. Adopters who instan
 
 ## Pre-`v1.0.0` `firestore.rules` Audit Summary
 
-An independent read-only audit reviewed `firestore.rules` alongside `public/js/{site,admin,shared,default-content}.js`:
+Five independent read-only `firebase-rules-auditor` passes reviewed `firestore.rules` alongside `public/js/{site,admin,admin-schema,admin-editors,shared,default-content}.js`:
 
-- **Verified strong:** Zero unauthorized write/list/delete paths, zero visitor PII in Firestore, zero `updatedBy`, RE2-safe regexes, blocked `data:image/svg+xml`, blocked `assets/` traversal, and max-capacity document size (~577 KB) safely under Firestore's 1 MiB ceiling.
+- **Result (Pass 5):** **0 non-placeholder critical, major, or moderate security issues** (effective post-`init.sh` rubric score: **4/5**; literal uninitialized rubric score is `2/5` solely because the template retains the unclaimable RFC 2606 placeholder `'admin@example.com'`).
+- **Expression budget verified statically at max capacities (`6` services, `6` paragraphs, `4` highlights, `4` testimonials, `8` FAQs):** Worst-case **683 ops/calls** (**873 combined** including 190 member lookups; ~928 even counting `let` bindings and list-literal elements), safely below Firestore's 1,000-expression cap. Realistic valid max-capacity writes (`assets/` + `#anchor`) are ~659 ops/calls (~849 combined).
 - **Hardened before `v1.0.0`:**
-  - Switched every map validator to `m.size() == N` plus direct validation of all `N` required keys (inlining list-bounds guards) to trim expression evaluations below Firestore's 1,000-expression cap at max list capacities.
-  - Enforced `data.updatedAt == request.time`, `data.schemaVersion is int`, `val.size() <= 500` on `#anchor` hrefs, safe `request.auth.token.get(...)` lowercase claims, short-circuit `assets/` checks, strict TCP port & non-control-char `https://` validation, `={0,2}` base64 padding, valid email domain labels, non-empty paragraphs, and `web3formsKey` character bounds.
-  - Synced `public/js/shared.js` and `public/js/admin.js` normalization and pre-publish validation with `firestore.rules` (preventing `'#'` fallbacks, blank headlines, invalid emails, or overlong URLs from triggering opaque `permission-denied` errors).
-  - Adopters filling all lists to maximum capacity are still encouraged to run the optional Firestore Emulator check below before production changes.
-- **Intentional template placeholder:** `'admin@example.com'` stays in the public template repo strictly as an unclaimable RFC 2606 placeholder and must be replaced by adopters via `scripts/init.sh` before deploying.
+  - Enforced `request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'google.com'`, `email_verified == true`, and lowercase comparison on both sides (`== 'admin@example.com'.lower()`). `scripts/init.sh` also lowercases `--admin-email` automatically.
+  - Switched map validators to `m.size() == N` plus direct validation of all `N` keys, used `let pj = a.paragraphs.join('')` and `let n = items.size()`, folded lengths into `id`/`web3formsKey` regexes and RE2 `(?s)^.{0,N}$` / `{1,N}$` checks (all `matches()` expressions verified RE2-valid; `is string` retained before all `+` concatenations).
+  - Enforced `data.updatedAt == request.time`, `data.schemaVersion is int`, `val.size() <= 500` on `#anchor` hrefs, short-circuit `assets/` checks (`<= 200` chars, non-dot-prefixed, no `..`), `={0,2}` base64 padding (SVG data URLs strictly blocked), and strict public FQDN/TLD/punycode HTTPS checks (rejecting raw IPv4, userinfo, single-label hosts, IPv6, invalid ports, and control/angle-bracket/quote chars).
+  - Extracted `public/js/admin-schema.js` with trailing-hyphen-safe `sanitizeSlug()` and explicit `validateDraftForPublish()` errors; mirrored HTTPS, email, and asset checks 1-to-1 in `public/js/shared.js`.
+- **Adopter responsibility:** `'admin@example.com'` stays in the public template strictly as an unclaimable placeholder—replace it via `scripts/init.sh` before deploying, and run the optional Firestore Emulator check below before raising repeater limits or adding new sections.
 
 ## Optional Emulator Testing for Adopters
 
@@ -50,4 +51,4 @@ If you install Firebase CLI locally, you can verify max-capacity rules writes ag
 firebase emulators:start --only firestore
 ```
 
-Run your test suite against `localhost:8080` confirming unauthenticated writes fail, non-allowlisted accounts fail, `data:image/svg+xml` fails, and a max-capacity `site/content` document (8 services, 6 paragraphs, 6 highlights, 6 testimonials, 12 FAQs) succeeds under the expression limit.
+Run your test suite against `localhost:8080` confirming unauthenticated writes fail, non-allowlisted accounts fail, `data:image/svg+xml` fails, and a max-capacity `site/content` document (6 services, 6 paragraphs, 4 highlights, 4 testimonials, 8 FAQs) succeeds under the expression limit.

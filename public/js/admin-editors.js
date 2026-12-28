@@ -34,7 +34,8 @@ function slugify(value, fallback) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
+    .slice(0, 48)
+    .replace(/-+$/, '');
   return cleaned || fallback;
 }
 
@@ -120,7 +121,7 @@ function buildAddButton(label, disabled, onClick) {
   return btn;
 }
 
-export function renderServicesEditor(container, services, onChange, maxItems = 8) {
+export function renderServicesEditor(container, services, onChange, maxItems = 6) {
   clear(container);
   const items = Array.isArray(services) ? services : [];
   const list = el('div', { className: 'repeater-list' });
@@ -178,7 +179,7 @@ export function renderServicesEditor(container, services, onChange, maxItems = 8
   );
 }
 
-export function renderHighlightsEditor(container, highlights, onChange, maxItems = 6) {
+export function renderHighlightsEditor(container, highlights, onChange, maxItems = 4) {
   clear(container);
   const items = Array.isArray(highlights) ? highlights : [];
   const list = el('div', { className: 'repeater-list' });
@@ -214,7 +215,7 @@ export function renderHighlightsEditor(container, highlights, onChange, maxItems
   );
 }
 
-export function renderTestimonialsEditor(container, testimonials, onChange, maxItems = 6) {
+export function renderTestimonialsEditor(container, testimonials, onChange, maxItems = 4) {
   clear(container);
   const items = Array.isArray(testimonials) ? testimonials : [];
   const list = el('div', { className: 'repeater-list' });
@@ -256,7 +257,7 @@ export function renderTestimonialsEditor(container, testimonials, onChange, maxI
   );
 }
 
-export function renderFaqsEditor(container, faqs, onChange, maxItems = 12) {
+export function renderFaqsEditor(container, faqs, onChange, maxItems = 8) {
   clear(container);
   const items = Array.isArray(faqs) ? faqs : [];
   const list = el('div', { className: 'repeater-list' });
